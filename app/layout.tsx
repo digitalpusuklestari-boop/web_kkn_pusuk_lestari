@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-// @ts-ignore
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -20,6 +19,9 @@ export const metadata: Metadata = {
     'Edukasi Sekolah Desa',
     'UKS Desa Pusuk Lestari',
   ],
+  verification: {
+    google: 'tga4pdFI7FscOjMEqZGKm_rixN1IFzaUplFn9r82epk',
+  },
   alternates: {
     canonical: 'https://desapusuklestari.vercel.app',
   },
