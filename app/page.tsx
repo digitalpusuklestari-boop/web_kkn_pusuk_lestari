@@ -3,7 +3,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   BookOpen,
-  HeartPulse,
   MapPin,
   Search,
   ShieldCheck,
@@ -12,7 +11,6 @@ import {
   Trash2,
   Download,
   ExternalLink,
-  Phone,
   Clock,
   Ticket,
   ChevronLeft,
@@ -22,7 +20,6 @@ import {
   Video,
   Image as ImageIcon,
   FileText,
-  Database,
   X,
   CheckCircle2,
   Layers,
@@ -341,7 +338,6 @@ function fileToDataUrl(file: File): Promise<string> {
 
 export default function PortalDesaPage() {
   const [dbConnected, setDbConnected] = useState<boolean | null>(null);
-  const [loadingData, setLoadingData] = useState<boolean>(true);
 
   const [jenjangList, setJenjangList] = useState<JenjangKelas[]>(INITIAL_JENJANG);
   const [materiList, setMateriList] = useState<MateriKonten[]>(INITIAL_MATERI);
@@ -420,7 +416,6 @@ export default function PortalDesaPage() {
 
   const fetchPortalData = async () => {
     try {
-      setLoadingData(true);
       const res = await fetch('/api/portal', { credentials: 'include' });
       const data = await res.json();
 
@@ -463,8 +458,6 @@ export default function PortalDesaPage() {
       }
     } catch {
       setDbConnected(false);
-    } finally {
-      setLoadingData(false);
     }
   };
 
@@ -864,16 +857,9 @@ export default function PortalDesaPage() {
               <h1 className="font-bold text-slate-900 text-base sm:text-lg leading-tight">
                 Portal Edukasi & Wisata Desa
               </h1>
-              <div className="flex items-center gap-1.5 text-xs text-slate-500">
-                <Database className="w-3 h-3" />
-                <span>
-                  {loadingData
-                    ? 'Memeriksa database...'
-                    : dbConnected
-                    ? 'Database Neon PostgreSQL Aktif'
-                    : 'Mode Lokal (Siap Dihubungkan ke Neon)'}
-                </span>
-              </div>
+              <p className="text-xs text-slate-500">
+                Desa Pusuk Lestari, Batu Layar, Lombok Barat
+              </p>
             </div>
           </div>
 
@@ -1874,71 +1860,6 @@ export default function PortalDesaPage() {
               })}
             </div>
           )}
-
-          {/* Panel Rujukan Kesehatan Sekolah (UKS & Bidan Desa) */}
-          <div className="mt-10 bg-gradient-to-r from-rose-50 to-amber-50 border border-rose-200 rounded-3xl p-6 sm:p-8">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-              <div className="lg:col-span-7 space-y-3">
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rose-100 text-rose-700 text-xs font-bold">
-                  <HeartPulse className="w-4 h-4" /> Layanan Rujukan UKS & Kesehatan Desa
-                </div>
-                <h4 className="text-xl sm:text-2xl font-extrabold text-slate-900">
-                  {kesehatanConfig.namaFasilitas}
-                </h4>
-                <p className="text-sm text-slate-600">
-                  Kontak cepat bagi guru, pengelola UKS sekolah, dan orang tua apabila membutuhkan konsultasi gizi, imunisasi, atau pertolongan pertama.
-                </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 text-xs sm:text-sm text-slate-700">
-                  <div className="bg-white/80 p-3 rounded-xl border border-rose-100">
-                    <span className="block text-slate-400 text-xs">Petugas / Penanggung Jawab</span>
-                    <strong>{kesehatanConfig.namaPetugas}</strong>
-                  </div>
-                  <div className="bg-white/80 p-3 rounded-xl border border-rose-100">
-                    <span className="block text-slate-400 text-xs">Jadwal Layanan</span>
-                    <strong>{kesehatanConfig.jadwalLayanan}</strong>
-                  </div>
-                  <div className="sm:col-span-2 bg-white/80 p-3 rounded-xl border border-rose-100">
-                    <span className="block text-slate-400 text-xs">Alamat Lokasi</span>
-                    <strong>{kesehatanConfig.alamat}</strong>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap gap-3 pt-2">
-                  <a
-                    href={`https://wa.me/${kesehatanConfig.nomorWhatsapp}?text=${encodeURIComponent(
-                      'Halo, saya ingin berkonsultasi terkait layanan kesehatan sekolah / UKS desa.'
-                    )}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-sm transition"
-                  >
-                    <Phone className="w-4 h-4" />
-                    <span>Hubungi Bidan / UKS (WhatsApp)</span>
-                  </a>
-                  <a
-                    href={kesehatanConfig.mapsUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 text-xs sm:text-sm font-bold transition"
-                  >
-                    <MapPin className="w-4 h-4 text-rose-600" />
-                    <span>Buka Rute Maps Kesehatan</span>
-                  </a>
-                </div>
-              </div>
-
-              <div className="lg:col-span-5">
-                <div className="rounded-2xl overflow-hidden border border-rose-200 shadow-sm h-64 bg-white">
-                  <iframe
-                    title="Peta Layanan Kesehatan Desa"
-                    src={getGoogleMapsEmbedUrl(kesehatanConfig.mapsUrl, kesehatanConfig.namaFasilitas)}
-                    className="w-full h-full border-0"
-                    loading="lazy"
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
         </section>
 
         {/* SECTION 2: INFORMASI & POTENSI DESA */}
