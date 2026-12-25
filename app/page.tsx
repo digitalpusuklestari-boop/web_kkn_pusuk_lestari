@@ -24,8 +24,6 @@ import {
   CheckCircle2,
   Layers,
   Settings,
-  Link as LinkIcon,
-  Upload,
 } from 'lucide-react';
 
 interface JenjangKelas {
@@ -338,10 +336,11 @@ function fileToDataUrl(file: File): Promise<string> {
 
 export default function PortalDesaPage() {
   const [dbConnected, setDbConnected] = useState<boolean | null>(null);
+  const [loadingData, setLoadingData] = useState<boolean>(true);
 
-  const [jenjangList, setJenjangList] = useState<JenjangKelas[]>(INITIAL_JENJANG);
-  const [materiList, setMateriList] = useState<MateriKonten[]>(INITIAL_MATERI);
-  const [wisataList, setWisataList] = useState<WisataDesa[]>(INITIAL_WISATA);
+  const [jenjangList, setJenjangList] = useState<JenjangKelas[]>([]);
+  const [materiList, setMateriList] = useState<MateriKonten[]>([]);
+  const [wisataList, setWisataList] = useState<WisataDesa[]>([]);
   const [kesehatanConfig, setKesehatanConfig] = useState<PengaturanKesehatan>(INITIAL_KESEHATAN);
 
   // Filter & Search States
@@ -414,9 +413,43 @@ export default function PortalDesaPage() {
     setTimeout(() => setToastMessage(null), 4000);
   };
 
+  const applyLocalFallback = () => {
+    const savedLocal = localStorage.getItem('portal_desa_backup_v2');
+    if (savedLocal) {
+      try {
+        const parsed = JSON.parse(savedLocal);
+        setJenjangList(Array.isArray(parsed.jenjang) ? parsed.jenjang : INITIAL_JENJANG);
+        setMateriList(Array.isArray(parsed.materi) ? parsed.materi : INITIAL_MATERI);
+        setWisataList(Array.isArray(parsed.wisata) ? parsed.wisata : INITIAL_WISATA);
+        if (parsed.kesehatan) {
+          setKesehatanConfig(parsed.kesehatan);
+          setKNamaFasilitas(parsed.kesehatan.namaFasilitas);
+          setKNamaPetugas(parsed.kesehatan.namaPetugas);
+          setKWhatsapp(parsed.kesehatan.nomorWhatsapp);
+          setKAlamat(parsed.kesehatan.alamat);
+          setKJadwal(parsed.kesehatan.jadwalLayanan);
+          setKMaps(parsed.kesehatan.mapsUrl);
+        }
+      } catch {
+        setJenjangList(INITIAL_JENJANG);
+        setMateriList(INITIAL_MATERI);
+        setWisataList(INITIAL_WISATA);
+      }
+    } else {
+      setJenjangList(INITIAL_JENJANG);
+      setMateriList(INITIAL_MATERI);
+      setWisataList(INITIAL_WISATA);
+    }
+    setDbConnected(false);
+  };
+
   const fetchPortalData = async () => {
     try {
-      const res = await fetch('/api/portal', { credentials: 'include' });
+      setLoadingData(true);
+      const res = await fetch('/api/portal', {
+        credentials: 'include',
+        cache: 'no-store',
+      });
       const data = await res.json();
 
       if (typeof data.isAdmin === 'boolean') {
@@ -425,9 +458,9 @@ export default function PortalDesaPage() {
 
       if (data.connected) {
         setDbConnected(true);
-        if (Array.isArray(data.jenjang) && data.jenjang.length > 0) setJenjangList(data.jenjang);
-        if (Array.isArray(data.materi) && data.materi.length > 0) setMateriList(data.materi);
-        if (Array.isArray(data.wisata) && data.wisata.length > 0) setWisataList(data.wisata);
+        if (Array.isArray(data.jenjang)) setJenjangList(data.jenjang);
+        if (Array.isArray(data.materi)) setMateriList(data.materi);
+        if (Array.isArray(data.wisata)) setWisataList(data.wisata);
         if (data.kesehatan) {
           setKesehatanConfig(data.kesehatan);
           setKNamaFasilitas(data.kesehatan.namaFasilitas);
@@ -438,26 +471,12 @@ export default function PortalDesaPage() {
           setKMaps(data.kesehatan.mapsUrl);
         }
       } else {
-        setDbConnected(false);
-        const savedLocal = localStorage.getItem('portal_desa_backup_v2');
-        if (savedLocal) {
-          const parsed = JSON.parse(savedLocal);
-          if (parsed.jenjang) setJenjangList(parsed.jenjang);
-          if (parsed.materi) setMateriList(parsed.materi);
-          if (parsed.wisata) setWisataList(parsed.wisata);
-          if (parsed.kesehatan) {
-            setKesehatanConfig(parsed.kesehatan);
-            setKNamaFasilitas(parsed.kesehatan.namaFasilitas);
-            setKNamaPetugas(parsed.kesehatan.namaPetugas);
-            setKWhatsapp(parsed.kesehatan.nomorWhatsapp);
-            setKAlamat(parsed.kesehatan.alamat);
-            setKJadwal(parsed.kesehatan.jadwalLayanan);
-            setKMaps(parsed.kesehatan.mapsUrl);
-          }
-        }
+        applyLocalFallback();
       }
     } catch {
-      setDbConnected(false);
+      applyLocalFallback();
+    } finally {
+      setLoadingData(false);
     }
   };
 
@@ -1628,46 +1647,54 @@ export default function PortalDesaPage() {
                   <h3 className="font-bold text-lg text-white">Kelola & Hapus Konten Terpublikasi</h3>
                   <div className="space-y-2.5">
                     <p className="text-xs font-semibold uppercase text-slate-400">Materi & Info Desa ({materiList.length})</p>
-                    {materiList.map((m) => (
-                      <div
-                        key={m.id}
-                        className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-900 border border-slate-700"
-                      >
-                        <div className="min-w-0">
-                          <p className="text-sm font-semibold text-white truncate">{m.judul}</p>
-                          <p className="text-xs text-slate-400">
-                            {m.subKategori} • {m.jenjangKode}
-                          </p>
-                        </div>
-                        <button
-                          onClick={() => handleDeleteItem('materi', m.id)}
-                          className="p-2 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800 shrink-0"
+                    {materiList.length === 0 ? (
+                      <p className="text-xs text-slate-500 italic">Belum ada materi tersimpan.</p>
+                    ) : (
+                      materiList.map((m) => (
+                        <div
+                          key={m.id}
+                          className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-900 border border-slate-700"
                         >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    ))}
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold text-white truncate">{m.judul}</p>
+                            <p className="text-xs text-slate-400">
+                              {m.subKategori} • {m.jenjangKode}
+                            </p>
+                          </div>
+                          <button
+                            onClick={() => handleDeleteItem('materi', m.id)}
+                            className="p-2 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800 shrink-0"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ))
+                    )}
                   </div>
 
                   <div className="space-y-2.5 pt-3 border-t border-slate-700">
                     <p className="text-xs font-semibold uppercase text-slate-400">Destinasi Wisata ({wisataList.length})</p>
-                    {wisataList.map((w) => (
-                      <div
-                        key={w.id}
-                        className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-900 border border-slate-700"
-                      >
-                        <div className="min-w-0">
-                          <p className="text-sm font-semibold text-white truncate">{w.namaTempat}</p>
-                          <p className="text-xs text-slate-400">{w.alamat}</p>
-                        </div>
-                        <button
-                          onClick={() => handleDeleteItem('wisata', w.id)}
-                          className="p-2 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800 shrink-0"
+                    {wisataList.length === 0 ? (
+                      <p className="text-xs text-slate-500 italic">Belum ada destinasi wisata tersimpan.</p>
+                    ) : (
+                      wisataList.map((w) => (
+                        <div
+                          key={w.id}
+                          className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-900 border border-slate-700"
                         >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    ))}
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold text-white truncate">{w.namaTempat}</p>
+                            <p className="text-xs text-slate-400">{w.alamat}</p>
+                          </div>
+                          <button
+                            onClick={() => handleDeleteItem('wisata', w.id)}
+                            className="p-2 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800 shrink-0"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ))
+                    )}
                   </div>
                 </div>
               </div>
@@ -1780,7 +1807,11 @@ export default function PortalDesaPage() {
           </div>
 
           {/* Grid Kartu Materi Sekolah */}
-          {filteredSekolahMateri.length === 0 ? (
+          {loadingData ? (
+            <div className="text-center py-12 bg-white rounded-2xl border border-dashed border-slate-300">
+              <p className="text-slate-500 text-sm">Memuat data materi...</p>
+            </div>
+          ) : filteredSekolahMateri.length === 0 ? (
             <div className="text-center py-12 bg-white rounded-2xl border border-dashed border-slate-300">
               <p className="text-slate-500 text-sm">
                 Belum ada materi untuk filter jenjang ini. Admin dapat menambahkannya melalui Dasbor Admin.
@@ -1891,39 +1922,51 @@ export default function PortalDesaPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredDesaMateri.map((item) => (
-              <article
-                key={item.id}
-                className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-md transition flex flex-col"
-              >
-                <div className="relative h-48 bg-slate-100">
-                  <img
-                    src={
-                      item.gambarUrl ||
-                      'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=900&q=80'
-                    }
-                    alt={item.judul}
-                    className="w-full h-full object-cover"
-                  />
-                  <span className="absolute top-3 left-3 text-xs font-bold px-2.5 py-1 rounded-lg bg-emerald-700 text-white shadow-sm">
-                    {item.subKategori}
-                  </span>
-                </div>
-                <div className="p-5 flex-1 flex flex-col">
-                  <h4 className="font-bold text-slate-900 text-lg leading-snug mb-2">{item.judul}</h4>
-                  <p className="text-slate-600 text-sm line-clamp-3 mb-4 flex-1">{item.ringkasan}</p>
-                  <button
-                    onClick={() => setActiveMateri(item)}
-                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition"
-                  >
-                    <span>Baca Selengkapnya</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </article>
-            ))}
-          </div>
+          {loadingData ? (
+            <div className="text-center py-12 bg-white rounded-2xl border border-dashed border-slate-300">
+              <p className="text-slate-500 text-sm">Memuat informasi desa...</p>
+            </div>
+          ) : filteredDesaMateri.length === 0 ? (
+            <div className="text-center py-12 bg-white rounded-2xl border border-dashed border-slate-300">
+              <p className="text-slate-500 text-sm">
+                Belum ada informasi desa yang ditambahkan. Admin dapat mengunggahnya melalui Dasbor Admin.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {filteredDesaMateri.map((item) => (
+                <article
+                  key={item.id}
+                  className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-md transition flex flex-col"
+                >
+                  <div className="relative h-48 bg-slate-100">
+                    <img
+                      src={
+                        item.gambarUrl ||
+                        'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=900&q=80'
+                      }
+                      alt={item.judul}
+                      className="w-full h-full object-cover"
+                    />
+                    <span className="absolute top-3 left-3 text-xs font-bold px-2.5 py-1 rounded-lg bg-emerald-700 text-white shadow-sm">
+                      {item.subKategori}
+                    </span>
+                  </div>
+                  <div className="p-5 flex-1 flex flex-col">
+                    <h4 className="font-bold text-slate-900 text-lg leading-snug mb-2">{item.judul}</h4>
+                    <p className="text-slate-600 text-sm line-clamp-3 mb-4 flex-1">{item.ringkasan}</p>
+                    <button
+                      onClick={() => setActiveMateri(item)}
+                      className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition"
+                    >
+                      <span>Baca Selengkapnya</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
         </section>
 
         {/* SECTION 3: DESTINASI WISATA DESA & RUTE GOOGLE MAPS */}
@@ -1937,119 +1980,131 @@ export default function PortalDesaPage() {
             </h3>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-            {filteredWisata.map((w) => {
-              const currentIdx = wisataPhotoIdx[w.id] || 0;
-              const photos =
-                w.fotoUrls && w.fotoUrls.length > 0
-                  ? w.fotoUrls
-                  : ['https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=1000&q=80'];
-              return (
-                <article
-                  key={w.id}
-                  className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-md transition flex flex-col"
-                >
-                  <div className="relative h-64 sm:h-72 bg-slate-900">
-                    <img
-                      src={photos[currentIdx % photos.length]}
-                      alt={w.namaTempat}
-                      className="w-full h-full object-cover"
-                    />
-                    <span className="absolute top-4 left-4 px-3 py-1 rounded-full bg-slate-900/80 text-white text-xs font-bold backdrop-blur">
-                      {w.kategoriWisata}
-                    </span>
-
-                    {photos.length > 1 && (
-                      <>
-                        <button
-                          onClick={() => prevWisataPhoto(w.id, photos.length)}
-                          className="absolute left-3 top-1/2 -translate-y-1/2 p-2 rounded-full bg-white/85 hover:bg-white text-slate-900 shadow"
-                          aria-label="Foto sebelumnya"
-                        >
-                          <ChevronLeft className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => nextWisataPhoto(w.id, photos.length)}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 p-2 rounded-full bg-white/85 hover:bg-white text-slate-900 shadow"
-                          aria-label="Foto berikutnya"
-                        >
-                          <ChevronRight className="w-4 h-4" />
-                        </button>
-                        <span className="absolute bottom-3 right-4 px-2.5 py-1 rounded-full bg-black/65 text-white text-xs">
-                          Foto {(currentIdx % photos.length) + 1} / {photos.length}
-                        </span>
-                      </>
-                    )}
-                  </div>
-
-                  <div className="p-6 space-y-4 flex-1 flex flex-col">
-                    <div>
-                      <h4 className="text-xl font-extrabold text-slate-900">{w.namaTempat}</h4>
-                      <p className="text-xs text-slate-500 flex items-center gap-1 mt-1">
-                        <MapPin className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                        <span>{w.alamat}</span>
-                      </p>
-                    </div>
-
-                    <p className="text-sm text-slate-600 leading-relaxed">{w.deskripsi}</p>
-
-                    <div className="flex flex-wrap gap-3 text-xs text-slate-700 bg-slate-50 p-3 rounded-xl border border-slate-100">
-                      <span className="inline-flex items-center gap-1.5 font-medium">
-                        <Clock className="w-3.5 h-3.5 text-emerald-600" /> {w.jamBuka}
-                      </span>
-                      <span className="inline-flex items-center gap-1.5 font-medium">
-                        <Ticket className="w-3.5 h-3.5 text-amber-600" /> {w.hargaTiket}
-                      </span>
-                    </div>
-
-                    {w.fasilitas && w.fasilitas.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5">
-                        {w.fasilitas.map((f, idx) => (
-                          <span
-                            key={idx}
-                            className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-medium border border-emerald-100"
-                          >
-                            {f}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-
-                    <div className="rounded-2xl overflow-hidden border border-slate-200 h-44">
-                      <iframe
-                        title={`Peta ${w.namaTempat}`}
-                        src={getGoogleMapsEmbedUrl(w.mapsUrl, `${w.namaTempat} ${w.alamat}`)}
-                        className="w-full h-full border-0"
-                        loading="lazy"
+          {loadingData ? (
+            <div className="text-center py-12 bg-white rounded-2xl border border-dashed border-slate-300">
+              <p className="text-slate-500 text-sm">Memuat destinasi wisata...</p>
+            </div>
+          ) : filteredWisata.length === 0 ? (
+            <div className="text-center py-12 bg-white rounded-2xl border border-dashed border-slate-300">
+              <p className="text-slate-500 text-sm">
+                Belum ada destinasi wisata yang ditambahkan. Admin dapat mengunggahnya melalui Dasbor Admin.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+              {filteredWisata.map((w) => {
+                const currentIdx = wisataPhotoIdx[w.id] || 0;
+                const photos =
+                  w.fotoUrls && w.fotoUrls.length > 0
+                    ? w.fotoUrls
+                    : ['https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=1000&q=80'];
+                return (
+                  <article
+                    key={w.id}
+                    className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-md transition flex flex-col"
+                  >
+                    <div className="relative h-64 sm:h-72 bg-slate-900">
+                      <img
+                        src={photos[currentIdx % photos.length]}
+                        alt={w.namaTempat}
+                        className="w-full h-full object-cover"
                       />
+                      <span className="absolute top-4 left-4 px-3 py-1 rounded-full bg-slate-900/80 text-white text-xs font-bold backdrop-blur">
+                        {w.kategoriWisata}
+                      </span>
+
+                      {photos.length > 1 && (
+                        <>
+                          <button
+                            onClick={() => prevWisataPhoto(w.id, photos.length)}
+                            className="absolute left-3 top-1/2 -translate-y-1/2 p-2 rounded-full bg-white/85 hover:bg-white text-slate-900 shadow"
+                            aria-label="Foto sebelumnya"
+                          >
+                            <ChevronLeft className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => nextWisataPhoto(w.id, photos.length)}
+                            className="absolute right-3 top-1/2 -translate-y-1/2 p-2 rounded-full bg-white/85 hover:bg-white text-slate-900 shadow"
+                            aria-label="Foto berikutnya"
+                          >
+                            <ChevronRight className="w-4 h-4" />
+                          </button>
+                          <span className="absolute bottom-3 right-4 px-2.5 py-1 rounded-full bg-black/65 text-white text-xs">
+                            Foto {(currentIdx % photos.length) + 1} / {photos.length}
+                          </span>
+                        </>
+                      )}
                     </div>
 
-                    <div className="flex flex-wrap gap-3 pt-2 mt-auto">
-                      <a
-                        href={w.mapsUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-sm transition"
-                      >
-                        <MapPin className="w-4 h-4" />
-                        <span>Buka Rute Jalan (Google Maps)</span>
-                      </a>
-                      <button
-                        onClick={() => {
-                          setActiveWisata(w);
-                          setModalPhotoIdx(0);
-                        }}
-                        className="inline-flex items-center justify-center gap-1.5 px-4 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs sm:text-sm font-bold transition"
-                      >
-                        <ImageIcon className="w-4 h-4" />
-                        <span>Galeri & Video</span>
-                      </button>
+                    <div className="p-6 space-y-4 flex-1 flex flex-col">
+                      <div>
+                        <h4 className="text-xl font-extrabold text-slate-900">{w.namaTempat}</h4>
+                        <p className="text-xs text-slate-500 flex items-center gap-1 mt-1">
+                          <MapPin className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                          <span>{w.alamat}</span>
+                        </p>
+                      </div>
+
+                      <p className="text-sm text-slate-600 leading-relaxed">{w.deskripsi}</p>
+
+                      <div className="flex flex-wrap gap-3 text-xs text-slate-700 bg-slate-50 p-3 rounded-xl border border-slate-100">
+                        <span className="inline-flex items-center gap-1.5 font-medium">
+                          <Clock className="w-3.5 h-3.5 text-emerald-600" /> {w.jamBuka}
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 font-medium">
+                          <Ticket className="w-3.5 h-3.5 text-amber-600" /> {w.hargaTiket}
+                        </span>
+                      </div>
+
+                      {w.fasilitas && w.fasilitas.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {w.fasilitas.map((f, idx) => (
+                            <span
+                              key={idx}
+                              className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-medium border border-emerald-100"
+                            >
+                              {f}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
+                      <div className="rounded-2xl overflow-hidden border border-slate-200 h-44">
+                        <iframe
+                          title={`Peta ${w.namaTempat}`}
+                          src={getGoogleMapsEmbedUrl(w.mapsUrl, `${w.namaTempat} ${w.alamat}`)}
+                          className="w-full h-full border-0"
+                          loading="lazy"
+                        />
+                      </div>
+
+                      <div className="flex flex-wrap gap-3 pt-2 mt-auto">
+                        <a
+                          href={w.mapsUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-sm transition"
+                        >
+                          <MapPin className="w-4 h-4" />
+                          <span>Buka Rute Jalan (Google Maps)</span>
+                        </a>
+                        <button
+                          onClick={() => {
+                            setActiveWisata(w);
+                            setModalPhotoIdx(0);
+                          }}
+                          className="inline-flex items-center justify-center gap-1.5 px-4 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs sm:text-sm font-bold transition"
+                        >
+                          <ImageIcon className="w-4 h-4" />
+                          <span>Galeri & Video</span>
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
         </section>
       </main>
 
