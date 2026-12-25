@@ -2055,16 +2055,13 @@ export default function PortalDesaPage() {
 
       {/* Footer */}
       <footer className="bg-slate-900 text-slate-400 py-10 border-t border-slate-800">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs sm:text-sm">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-xs sm:text-sm">
           <div>
             <p className="font-bold text-white">Portal Edukasi, Sekolah & Wisata Desa</p>
             <p className="text-slate-400 mt-0.5">
-              Program Kerja KKN & Pemerintah Desa — Layanan Informasi Publik Terpadu
+              Program KKN Desa Pusuk Lestari - Kelompok 9 2026
             </p>
           </div>
-          <p className="text-slate-500">
-            Dibangun dengan Next.js, TypeScript, Tailwind CSS & Neon PostgreSQL
-          </p>
         </div>
       </footer>
 
